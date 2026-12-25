@@ -3,6 +3,7 @@ import { ArrowRight, Layers, Bath, UtensilsCrossed, Wrench } from 'lucide-react'
 import { useCategories } from '../hooks/useDataFetch';
 import { Link, useNavigate } from 'react-router-dom';
 import SafeImage from './SafeImage';
+import { categoryPath } from '../config/seo';
 import { FadeUp, StaggerContainer, StaggerItem } from './animations/MotionWrappers';
 
 /**
@@ -74,7 +75,7 @@ const CategoryGrid = () => {
               
               {/* MOBILE VIEW (< md): Alternating Left/Right Zigzag Cards */}
               <div 
-                onClick={() => navigate(`/collections?categoryId=${cat.id}`)}
+                onClick={() => navigate(categoryPath(cat))}
                 className={`md:hidden group flex ${
                   isEven ? 'flex-row' : 'flex-row-reverse'
                 } items-center bg-brand-white border border-gray-200/90 rounded-2xl overflow-hidden shadow-sm hover:shadow-md hover:border-brand-gold/60 transition-all duration-300 h-36 active:scale-[0.98] cursor-pointer relative`}
@@ -95,7 +96,7 @@ const CategoryGrid = () => {
                 }`}>
                   <div className="my-auto">
                     <h3 className="text-sm sm:text-base font-luxury font-bold text-brand-black uppercase tracking-wide group-hover:text-brand-gold transition-colors leading-snug line-clamp-2">
-                      {cat.name}
+                      <Link to={categoryPath(cat)} onClick={(e) => e.stopPropagation()}>{cat.name}</Link>
                     </h3>
                   </div>
 
@@ -112,17 +113,17 @@ const CategoryGrid = () => {
                   <>
                     {/* Name Box */}
                     <div 
-                      onClick={() => navigate(`/collections?categoryId=${cat.id}`)}
+                      onClick={() => navigate(categoryPath(cat))}
                       className="group flex flex-col items-center justify-center p-4 bg-brand-white border border-gray-200/80 rounded-xl cursor-pointer hover:border-brand-gold hover:shadow-lg transition-all duration-300 h-24 text-center shrink-0"
                     >
                       <h3 className="text-sm md:text-base font-luxury font-bold text-brand-black uppercase tracking-wider group-hover:text-brand-gold transition-colors leading-tight">
-                        {cat.name}
+                        <Link to={categoryPath(cat)} onClick={(e) => e.stopPropagation()}>{cat.name}</Link>
                       </h3>
                     </div>
 
                     {/* Image Box */}
                     <div 
-                      onClick={() => navigate(`/collections?categoryId=${cat.id}`)}
+                      onClick={() => navigate(categoryPath(cat))}
                       className="group relative overflow-hidden border border-gray-200/80 rounded-xl cursor-pointer bg-brand-black shadow-sm hover:shadow-xl transition-all duration-300 h-[340px] flex-1"
                     >
                       <SafeImage 
@@ -141,7 +142,7 @@ const CategoryGrid = () => {
                   <>
                     {/* Image Box */}
                     <div 
-                      onClick={() => navigate(`/collections?categoryId=${cat.id}`)}
+                      onClick={() => navigate(categoryPath(cat))}
                       className="group relative overflow-hidden border border-gray-200/80 rounded-xl cursor-pointer bg-brand-black shadow-sm hover:shadow-xl transition-all duration-300 h-[340px] flex-1"
                     >
                       <SafeImage 
@@ -158,11 +159,11 @@ const CategoryGrid = () => {
 
                     {/* Name Box */}
                     <div 
-                      onClick={() => navigate(`/collections?categoryId=${cat.id}`)}
+                      onClick={() => navigate(categoryPath(cat))}
                       className="group flex flex-col items-center justify-center p-4 bg-brand-white border border-gray-200/80 rounded-xl cursor-pointer hover:border-brand-gold hover:shadow-lg transition-all duration-300 h-24 text-center shrink-0"
                     >
                       <h3 className="text-sm md:text-base font-luxury font-bold text-brand-black uppercase tracking-wider group-hover:text-brand-gold transition-colors leading-tight">
-                        {cat.name}
+                        <Link to={categoryPath(cat)} onClick={(e) => e.stopPropagation()}>{cat.name}</Link>
                       </h3>
                     </div>
                   </>

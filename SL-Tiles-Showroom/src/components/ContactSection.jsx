@@ -5,7 +5,7 @@ import { useLeadCapture } from '../context/LeadCaptureContext';
 import { openWhatsApp } from '../utils/whatsappUtils';
 import { useData } from '../context/DataContext';
 
-const ContactSection = () => {
+const ContactSection = ({ headingLevel: Heading = 'h2' }) => {
   const { captureLead } = useLeadCapture();
   const { settings } = useData();
 
@@ -27,7 +27,7 @@ const ContactSection = () => {
           {/* Left Column: Contact Details & Support Channels */}
           <div className="w-full lg:w-1/2">
             <FadeUp>
-              <h2 className="text-3xl md:text-4xl font-semibold font-luxury text-brand-black mb-4">Visit Our Showroom</h2>
+              <Heading className="text-3xl md:text-4xl font-semibold font-luxury text-brand-black mb-4">Visit Our Showroom</Heading>
               <p className="text-brand-textMuted text-lg mb-10">Experience the luxury firsthand. Our design experts are ready to turn your vision into reality.</p>
             </FadeUp>
             

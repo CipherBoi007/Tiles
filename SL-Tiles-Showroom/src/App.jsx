@@ -32,7 +32,7 @@ function App() {
           <Routes>
         {/* Public Routes */}
         <Route path="/" element={<Home />} />
-        <Route path="/collections" element={<PublicCollections />} />
+        <Route path="/collections/:categorySlug?/:subCategorySlug?" element={<PublicCollections />} />
         <Route path="/catalogues" element={<PublicCatalogues />} />
         <Route path="/contact" element={<ContactPage />} />
 

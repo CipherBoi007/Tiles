@@ -9,29 +9,47 @@ import SafeImage from '../../components/SafeImage';
 import { useCategories, useSubCategories, useTiles } from '../../hooks/useDataFetch';
 import { FadeUp, StaggerContainer, StaggerItem } from '../../components/animations/MotionWrappers';
 import { ChevronRight, Search, Filter, Layers, Bath, UtensilsCrossed, Wrench, ArrowRight } from 'lucide-react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import {
+  PAGES, slugOf, categoryPath, subCategoryPath, categoryMeta, subCategoryMeta, breadcrumbSchema, listSchema,
+} from '../../config/seo';
 import { getCategoryDivision } from '../../components/CategoryGrid';
 
 const PublicCollections = () => {
-  const { data: categories } = useCategories(100);
-  const { data: subCategories } = useSubCategories(100);
-  const { data: tiles, pagination, setPage, search, setSearch, setFilter, loading: tilesLoading } = useTiles(12);
-  
-  const [selectedCategory, setSelectedCategory] = useState(null);
-  const [selectedSubCategory, setSelectedSubCategory] = useState(null);
+  const { data: categoryList, loading: categoriesLoading } = useCategories(100);
+  const { data: subCategoryList, loading: subCategoriesLoading } = useSubCategories(100);
+  const { data: tiles, pagination, setPage, setSearch, setFilter, loading: tilesLoading } = useTiles(12);
   const [selectedDivision, setSelectedDivision] = useState('all'); // 'all' | 'tiles' | 'sanitaryware' | 'kitchen' | 'plumbing'
-  const [viewMode, setViewMode] = useState('categories'); // 'categories' | 'subcategories' | 'tiles'
-  
-  const location = useLocation();
+
+  const { categorySlug, subCategorySlug } = useParams();
+  const [params] = useSearchParams();
   const navigate = useNavigate();
 
-  const categoryList = Array.isArray(categories) ? categories : (categories?.data || []);
-  const subCategoryList = Array.isArray(subCategories) ? subCategories : (subCategories?.data || []);
+  // The address decides what is shown: /collections/<category>/<subcategory>.
+  // Older links with ?categoryId= and ?subCategoryId= still work.
+  const searchQuery = params.get('search') || '';
+  const categoryId = Number(params.get('categoryId'));
+  const subCategoryId = Number(params.get('subCategoryId'));
 
-  // Filter subcategories by active category selection
-  const filteredSubCategories = selectedCategory
-    ? subCategoryList.filter(sc => sc.categoryId === selectedCategory.id)
-    : subCategoryList;
+  let selectedCategory = categorySlug
+    ? categoryList.find((c) => slugOf(c) === categorySlug)
+    : categoryList.find((c) => c.id === categoryId);
+  const selectedSubCategory = subCategorySlug
+    ? subCategoryList.find((s) => s.categoryId === selectedCategory?.id && slugOf(s) === subCategorySlug)
+    : subCategoryList.find((s) => s.id === subCategoryId);
+  if (selectedSubCategory && !selectedCategory) {
+    selectedCategory = categoryList.find((c) => c.id === selectedSubCategory.categoryId);
+  }
+
+  const wantsSelection = Boolean(categorySlug || categoryId || subCategoryId);
+  const selectionFound = subCategorySlug || subCategoryId ? selectedSubCategory && selectedCategory : selectedCategory;
+  const listsLoading = categoriesLoading || subCategoriesLoading;
+
+  let viewMode = 'categories'; // 'categories' | 'subcategories' | 'tiles'
+  if (searchQuery || selectedSubCategory || params.get('view') === 'tiles') viewMode = 'tiles';
+  else if (selectedCategory) viewMode = 'subcategories';
+
+  const filteredSubCategories = subCategoryList.filter((s) => s.categoryId === selectedCategory?.id);
 
   // Dynamically Group Categories into Divisions
   const tileCategories = categoryList.filter(cat => getCategoryDivision(cat) === 'tiles');
@@ -39,68 +57,40 @@ const PublicCollections = () => {
   const kitchenCategories = categoryList.filter(cat => getCategoryDivision(cat) === 'kitchen');
   const plumbingCategories = categoryList.filter(cat => getCategoryDivision(cat) === 'plumbing');
 
-  // Read URL query parameters
+  const selectedSubCategoryId = selectedSubCategory?.id;
   useEffect(() => {
-    const params = new URLSearchParams(location.search);
-    const viewParam = params.get('view');
-    const catIdParam = params.get('categoryId');
-    const subIdParam = params.get('subCategoryId');
-    const searchQuery = params.get('search');
-    
-    if (subIdParam) {
-      const foundSub = subCategoryList.find(s => s.id === Number(subIdParam));
-      if (foundSub) {
-        setSelectedSubCategory(foundSub);
-        if (foundSub.categoryId) {
-          const parentCat = categoryList.find(c => c.id === foundSub.categoryId);
-          if (parentCat) setSelectedCategory(parentCat);
-        }
-        setFilter({ key: 'subCategoryId', value: subIdParam });
-        setViewMode('tiles');
-      }
-    } else if (catIdParam) {
-      const foundCat = categoryList.find(c => c.id === Number(catIdParam));
-      if (foundCat) {
-        setSelectedCategory(foundCat);
-        setViewMode('subcategories');
-      }
-    } else if (viewParam === 'tiles') {
-      setViewMode('tiles');
-    }
+    setSearch(searchQuery);
+    setFilter(selectedSubCategoryId ? { key: 'subCategoryId', value: String(selectedSubCategoryId) } : { key: '', value: '' });
+  }, [searchQuery, selectedSubCategoryId, setSearch, setFilter]);
 
-    if (searchQuery) {
-      setSearch(searchQuery);
-      setViewMode('tiles');
-    }
-  }, [location.search, categoryList, subCategoryList, setFilter, setSearch]);
+  const pathOfSub = (sub) => subCategoryPath(selectedCategory, sub);
+  const handleCategorySelect = (cat) => navigate(categoryPath(cat));
+  const handleSubCategorySelect = (sub) => navigate(pathOfSub(sub));
+  const handleBreadcrumbClick = (level) =>
+    navigate(level === 'subcategories' && selectedCategory ? categoryPath(selectedCategory) : '/collections');
 
-  const handleCategorySelect = (cat) => {
-    setSelectedCategory(cat);
-    setSelectedSubCategory(null);
-    setViewMode('subcategories');
-    window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
-  };
+  let meta = PAGES.collections;
+  let intro = 'Select a category to view its series and tiles.';
+  const crumbs = [{ name: 'Collections', path: '/collections' }];
+  let listItems = categoryList.map((c) => ({ name: c.name, image: c.image, path: categoryPath(c) }));
+  if (selectedCategory) {
+    meta = categoryMeta(selectedCategory);
+    intro = meta.description;
+    crumbs.push({ name: selectedCategory.name, path: meta.path });
+    listItems = filteredSubCategories.map((s) => ({ name: s.name, image: s.image, path: pathOfSub(s) }));
+  }
+  if (selectedCategory && selectedSubCategory) {
+    meta = subCategoryMeta(selectedCategory, selectedSubCategory);
+    intro = meta.description;
+    crumbs.push({ name: selectedSubCategory.name, path: meta.path });
+    listItems = tiles;
+  }
+  const heading = searchQuery ? `Results for "${searchQuery}"` : viewMode === 'tiles' && !selectedSubCategory ? 'All Tiles' : meta.title;
 
-  const handleSubCategorySelect = (sub) => {
-    setSelectedSubCategory(sub);
-    setFilter({ key: 'subCategoryId', value: sub.id.toString() });
-    setViewMode('tiles');
-    window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
-  };
-
-  const handleBreadcrumbClick = (targetLevel) => {
-    if (targetLevel === 'categories') {
-      setSelectedCategory(null);
-      setSelectedSubCategory(null);
-      setFilter({ key: '', value: '' });
-      setViewMode('categories');
-    } else if (targetLevel === 'subcategories') {
-      setSelectedSubCategory(null);
-      setFilter({ key: '', value: '' });
-      setViewMode('subcategories');
-    }
-    window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
-  };
+  if (wantsSelection && !selectionFound) {
+    if (!listsLoading) return <Navigate to="/collections" replace />;
+    return <div className="min-h-screen flex items-center justify-center bg-brand-lightBg text-brand-textMuted">Loading...</div>;
+  }
 
   // Helper renderer for Category Cards
   const renderCategoryCards = (items) => {
@@ -135,7 +125,7 @@ const PublicCollections = () => {
                 }`}>
                   <div className="my-auto">
                     <h3 className="text-sm sm:text-base font-luxury font-bold text-brand-black uppercase tracking-wide group-hover:text-brand-gold transition-colors leading-snug line-clamp-2">
-                      {cat.name}
+                      <Link to={categoryPath(cat)} onClick={(e) => e.stopPropagation()}>{cat.name}</Link>
                     </h3>
                   </div>
 
@@ -156,7 +146,7 @@ const PublicCollections = () => {
                       className="group flex flex-col items-center justify-center p-4 bg-brand-white border border-gray-200/80 rounded-xl cursor-pointer hover:border-brand-gold hover:shadow-lg transition-all duration-300 h-24 text-center shrink-0"
                     >
                       <h3 className="text-sm md:text-base font-luxury font-bold text-brand-black uppercase tracking-wider group-hover:text-brand-gold transition-colors leading-tight">
-                        {cat.name}
+                        <Link to={categoryPath(cat)} onClick={(e) => e.stopPropagation()}>{cat.name}</Link>
                       </h3>
                     </div>
 
@@ -202,7 +192,7 @@ const PublicCollections = () => {
                       className="group flex flex-col items-center justify-center p-4 bg-brand-white border border-gray-200/80 rounded-xl cursor-pointer hover:border-brand-gold hover:shadow-lg transition-all duration-300 h-24 text-center shrink-0"
                     >
                       <h3 className="text-sm md:text-base font-luxury font-bold text-brand-black uppercase tracking-wider group-hover:text-brand-gold transition-colors leading-tight">
-                        {cat.name}
+                        <Link to={categoryPath(cat)} onClick={(e) => e.stopPropagation()}>{cat.name}</Link>
                       </h3>
                     </div>
                   </>
@@ -218,9 +208,10 @@ const PublicCollections = () => {
 
   return (
     <div className="min-h-screen font-luxury bg-brand-lightBg flex flex-col">
-      <SEO 
-        title="Showroom Collections & Product Catalog | SRI LAKSHMI TILES AND GRANITES" 
-        description="Explore luxury floor tiles, wall tiles, natural stone slabs, sanitaryware, kitchen fittings, and plumbing pipes."
+      <SEO
+        {...meta}
+        noindex={Boolean(searchQuery)}
+        schema={[breadcrumbSchema(crumbs), ...(listItems.length && !searchQuery ? [listSchema(meta, listItems)] : [])]}
       />
       <Header />
       
@@ -239,7 +230,7 @@ const PublicCollections = () => {
                 All Categories
               </button>
 
-              {(viewMode === 'subcategories' || viewMode === 'tiles') && (
+              {selectedCategory && (
                 <>
                   <ChevronRight className="w-4 h-4 text-gray-400 shrink-0" />
                   <button 
@@ -248,7 +239,7 @@ const PublicCollections = () => {
                       viewMode === 'subcategories' ? 'text-brand-black font-bold text-base sm:text-lg' : 'text-gray-500'
                     }`}
                   >
-                    {selectedCategory ? selectedCategory.name : 'SubCategories'}
+                    {selectedCategory.name}
                   </button>
                 </>
               )}
@@ -263,10 +254,9 @@ const PublicCollections = () => {
               )}
             </nav>
 
-            <p className="text-brand-textMuted text-xs sm:text-sm">
-              {viewMode === 'categories' && 'Select a specialized category section to view sub-series and items.'}
-              {viewMode === 'subcategories' && 'Choose a subcategory to browse available products.'}
-              {viewMode === 'tiles' && `Showing ${pagination.totalItems || tiles.length} products.`}
+            <h1 className="text-2xl md:text-3xl font-semibold text-brand-black">{heading}</h1>
+            <p className="text-brand-textMuted text-sm sm:text-base max-w-3xl">
+              {viewMode === 'tiles' && !selectedSubCategory ? `Showing ${pagination.totalItems} products.` : intro}
             </p>
           </div>
         </div>
@@ -430,7 +420,7 @@ const PublicCollections = () => {
                           }`}>
                             <div className="my-auto">
                               <h3 className="text-sm sm:text-base font-luxury font-bold text-brand-black uppercase tracking-wide group-hover:text-brand-gold transition-colors leading-snug line-clamp-2">
-                                {sub.name}
+                                <Link to={pathOfSub(sub)} onClick={(e) => e.stopPropagation()}>{sub.name}</Link>
                               </h3>
                             </div>
 
@@ -450,7 +440,7 @@ const PublicCollections = () => {
                                 className="group flex flex-col items-center justify-center p-4 bg-brand-white border border-gray-200/80 rounded-xl cursor-pointer hover:border-brand-gold hover:shadow-lg transition-all duration-300 h-20 text-center shrink-0"
                               >
                                 <h3 className="text-sm font-luxury font-bold text-brand-black uppercase tracking-wider group-hover:text-brand-gold transition-colors leading-tight">
-                                  {sub.name}
+                                  <Link to={pathOfSub(sub)} onClick={(e) => e.stopPropagation()}>{sub.name}</Link>
                                 </h3>
                               </div>
 
@@ -493,7 +483,7 @@ const PublicCollections = () => {
                                 className="group flex flex-col items-center justify-center p-4 bg-brand-white border border-gray-200/80 rounded-xl cursor-pointer hover:border-brand-gold hover:shadow-lg transition-all duration-300 h-20 text-center shrink-0"
                               >
                                 <h3 className="text-sm font-luxury font-bold text-brand-black uppercase tracking-wider group-hover:text-brand-gold transition-colors leading-tight">
-                                  {sub.name}
+                                  <Link to={pathOfSub(sub)} onClick={(e) => e.stopPropagation()}>{sub.name}</Link>
                                 </h3>
                               </div>
                             </>

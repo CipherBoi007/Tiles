@@ -8,6 +8,7 @@ import { Link, useNavigate } from 'react-router-dom';
 
 const CatalogueDownload = ({ isStandalone = false }) => {
   const limit = isStandalone ? 30 : 8;
+  const Heading = isStandalone ? 'h1' : 'h2';
   const { data: catalogues, pagination, setPage, loading } = useCatalogues(limit);
   const { captureLead } = useLeadCapture();
   const [activePdfModal, setActivePdfModal] = useState(null);
@@ -49,9 +50,9 @@ const CatalogueDownload = ({ isStandalone = false }) => {
                 <span>Back</span>
               </button>
             )}
-            <h2 className="text-3xl md:text-4xl font-luxury font-semibold text-brand-black mb-3">
+            <Heading className="text-3xl md:text-4xl font-luxury font-semibold text-brand-black mb-3">
               Download Our Catalogues
-            </h2>
+            </Heading>
             <p className="text-brand-textMuted text-base md:text-lg max-w-2xl">
               Explore our latest product series, dimensions, and technical specifications in high-resolution PDF format.
             </p>

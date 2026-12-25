@@ -4,6 +4,7 @@ import { FadeUp, StaggerContainer, StaggerItem } from './animations/MotionWrappe
 import { useData } from '../context/DataContext';
 import { useLeadCapture } from '../context/LeadCaptureContext';
 import { Link } from 'react-router-dom';
+import { categoryPath } from '../config/seo';
 
 const Footer = () => {
   const { settings } = useData();
@@ -127,15 +128,15 @@ const Footer = () => {
               <h4 className="text-base sm:text-lg font-luxury font-semibold mb-4 sm:mb-6 text-brand-gold">Our Collections</h4>
               <ul className="space-y-3 sm:space-y-3.5 text-xs sm:text-sm">
                 {[
-                  { name: 'Living Room Tiles', search: 'Living' },
-                  { name: 'Bathroom Elegance', search: 'Bathroom' },
-                  { name: 'Designer Kitchen', search: 'Kitchen' },
-                  { name: 'Outdoor & Parking', search: 'Outdoor' },
-                  { name: 'Luxury Wall Cladding', search: 'Wall' }
+                  { name: 'Floor Tiles', slug: 'floor-tiles' },
+                  { name: 'Bathroom Tiles', slug: 'bathroom-tiles' },
+                  { name: 'Kitchen Tiles', slug: 'kitchen-tiles' },
+                  { name: 'Parking & Outdoor Tiles', slug: 'parking-and-outdoor-tiles' },
+                  { name: 'Elevation Tiles', slug: 'elevation-tiles' }
                 ].map(item => (
                   <li key={item.name}>
                     <Link 
-                      to={`/collections?search=${encodeURIComponent(item.search)}`} 
+                      to={categoryPath(item)} 
                       className="text-gray-400 hover:text-brand-gold transition-colors flex items-center gap-2 group"
                     >
                       <ArrowRight className="w-3.5 h-3.5 opacity-0 group-hover:opacity-100 -ml-5 group-hover:ml-0 transition-all text-brand-gold" />
