@@ -7,3 +7,7 @@ scratch
 .env
 
 /generated/prisma
+
+# Database backups and seed source images (stored in Cloudinary)
+/backups
+/seed-images

@@ -9,6 +9,7 @@
     "dev": "nodemon src/server.ts",
     "build": "tsc",
     "start": "node dist/src/server.js",
+    "seed": "ts-node src/seed.ts",
     "postinstall": "prisma generate"
   },
   "keywords": [],

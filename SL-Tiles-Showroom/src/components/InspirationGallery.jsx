@@ -102,7 +102,7 @@ const InspirationGallery = () => {
               {/* FRONT LAYER — Room template overlay */}
               <div className="absolute inset-0 z-10 pointer-events-none">
                 <img
-                  src="/Tile_Temp.png"
+                  src="/Tile_Temp.webp"
                   alt="Living room template"
                   className="w-full h-full object-cover"
                 />

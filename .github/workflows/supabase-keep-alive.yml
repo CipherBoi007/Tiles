@@ -1,0 +1,42 @@
+name: Supabase Keep Alive
+
+# Supabase pauses free-tier projects after 7 days without activity.
+# This runs a small read-only query at most 5 days apart.
+#
+# Required repository secret:
+#   SUPABASE_DB_URL  the Supabase "Session pooler" connection string (port 5432).
+#                    The direct db.<ref>.supabase.co address is IPv6-only and fails on GitHub runners.
+
+on:
+  schedule:
+    - cron: '23 4 */5 * *' # 1st, 6th, 11th, 16th, 21st, 26th, 31st at 04:23 UTC (09:53 IST)
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  query:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Query the database
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          PGCONNECT_TIMEOUT: '20'
+          PGOPTIONS: '-c default_transaction_read_only=on'
+        run: |
+          if [ -z "$SUPABASE_DB_URL" ]; then
+            echo "::error::SUPABASE_DB_URL secret is not set"
+            exit 1
+          fi
+          # psql rejects Prisma-only options such as ?pgbouncer=true
+          url="${SUPABASE_DB_URL%%\?*}"
+          for attempt in 1 2 3 4 5; do
+            if psql "$url" --no-psqlrc --set ON_ERROR_STOP=1 --command 'SELECT count(*) AS tiles, now() AS checked_at FROM "Tile";'; then
+              exit 0
+            fi
+            echo "Attempt $attempt failed"
+            if [ "$attempt" -lt 5 ]; then sleep 30; fi
+          done
+          echo "::error::Could not query Supabase. Check that the project is not paused and the secret is correct."
+          exit 1

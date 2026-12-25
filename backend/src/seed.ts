@@ -1,271 +1,239 @@
-import prisma from './lib/prisma';
-import bcrypt from 'bcryptjs';
+/**
+ * Replaces ALL categories, subcategories and tiles with the starter range below.
+ * Enquiries are never touched; settings, catalogues and the admin user are only created when missing.
+ *
+ *   npm run seed                      local database, needs seed-images/01.png ... 20.png
+ *   npm run seed -- --allow-missing   local only: placeholder for images not generated yet
+ *   npm run seed -- --prod            production dry run: shows what would be deleted
+ *   npm run seed -- --prod --yes      production, for real (uses PROD_DATABASE_URL)
+ */
+import dotenv from 'dotenv';
 import fs from 'fs';
 import path from 'path';
+import bcrypt from 'bcryptjs';
 
-const categoriesData = [
-  { name: 'Vitrified Floor Tiles', image: 'https://images.unsplash.com/photo-1600566753190-17f0baa2a6c3?auto=format&fit=crop&w=800&q=80', slug: 'vitrified-floor-tiles' },
-  { name: 'Wall & Elevation Tiles', image: 'https://images.unsplash.com/photo-1584622650111-993a426fbf0a?auto=format&fit=crop&w=800&q=80', slug: 'wall-elevation-tiles' },
-  { name: 'Imported Marble Slabs', image: 'https://images.unsplash.com/photo-1618219908412-a29a1bb7b86e?auto=format&fit=crop&w=800&q=80', slug: 'imported-marble-slabs' },
-  { name: 'Wooden Planks & Decking', image: 'https://images.unsplash.com/photo-1505691938895-1758d7bef511?auto=format&fit=crop&w=800&q=80', slug: 'wooden-planks-decking' },
-  { name: 'Granite & Natural Stone', image: 'https://images.unsplash.com/photo-1590381105924-c72589b9ef3f?auto=format&fit=crop&w=800&q=80', slug: 'granite-natural-stone' },
-  { name: 'Outdoor & Parking Heavy Duty', image: 'https://images.unsplash.com/photo-1513694203232-719a280e022f?auto=format&fit=crop&w=800&q=80', slug: 'outdoor-parking-heavy-duty' },
-  { name: 'Sanitaryware & Bathware', image: 'https://images.unsplash.com/photo-1584622650111-993a426fbf0a?auto=format&fit=crop&w=800&q=80', slug: 'sanitaryware-bathware' },
-  { name: 'Kitchen Fittings & Sinks', image: 'https://images.unsplash.com/photo-1556911220-e15b29be8c8f?auto=format&fit=crop&w=800&q=80', slug: 'kitchen-fittings-sinks' },
-  { name: 'Plumbing & PVC Pipes', image: 'https://images.unsplash.com/photo-1581092160607-ee22621dd758?auto=format&fit=crop&w=800&q=80', slug: 'plumbing-pvc-pipes' }
+dotenv.config();
+
+const args = process.argv.slice(2);
+const isProd = args.includes('--prod');
+const confirmed = args.includes('--yes');
+const allowMissing = args.includes('--allow-missing');
+
+// SEED_IMAGE_DIR can point at smaller copies when the upload connection is slow.
+const IMAGE_DIR = path.resolve(process.env.SEED_IMAGE_DIR || 'seed-images');
+const UPLOADS_AT_ONCE = 4;
+const CATALOGUE_DIR = path.join(process.cwd(), '../SL-Tiles-Showroom/public/catalogues');
+const PLACEHOLDER = '/tiles_BG.jpg'; // served by the frontend
+const LOCAL_HOSTS = ['localhost', '127.0.0.1', 'db'];
+
+// Each tile is [image number, name]. A category or subcategory uses its first tile's image as cover.
+type Tile = [number, string];
+const range: { name: string; subs: { name: string; tiles: Tile[] }[] }[] = [
+  {
+    name: 'Floor Tiles',
+    subs: [
+      { name: 'Polished Marble Look', tiles: [
+        [1, 'Statuario Gold Vein 600x1200 mm'],
+        [2, 'Botticino Beige 600x1200 mm'],
+        [3, 'Pietra Grey 600x1200 mm'],
+      ] },
+      { name: 'Matt Cement & Terrazzo', tiles: [
+        [4, 'Urban Cement Grey 600x600 mm'],
+        [5, 'Terrazzo Multi 600x600 mm'],
+      ] },
+      { name: 'Large Slabs', tiles: [[6, 'Black Marquina 1200x1800 mm']] },
+    ],
+  },
+  {
+    name: 'Bathroom Tiles',
+    subs: [
+      { name: 'Glossy Wall', tiles: [
+        [7, 'Aqua Wave Blue 300x450 mm'],
+        [8, 'Ivory Marble 300x600 mm'],
+      ] },
+      { name: 'Highlighters', tiles: [[9, 'Sage Leaf 300x600 mm']] },
+    ],
+  },
+  {
+    name: 'Kitchen Tiles',
+    subs: [
+      { name: 'Subway & Backsplash', tiles: [
+        [10, 'White Bevelled Subway 100x300 mm'],
+        [11, 'Terracotta Highlighter 300x450 mm'],
+      ] },
+      { name: 'Moroccan & Patterned', tiles: [[12, 'Moroccan Blue 300x300 mm']] },
+    ],
+  },
+  {
+    name: 'Elevation Tiles',
+    subs: [
+      { name: 'Stone Cladding', tiles: [
+        [13, 'Grey Ledge Stone 300x600 mm'],
+        [14, 'Sandstone Linear 3D 300x600 mm'],
+      ] },
+      { name: 'Brick Look', tiles: [[15, 'Rustic Red Brick 300x600 mm']] },
+    ],
+  },
+  {
+    name: 'Parking & Outdoor Tiles',
+    subs: [
+      { name: 'Parking', tiles: [
+        [16, 'Grey Cobble 400x400 mm'],
+        [17, 'Terracotta Chequered 400x400 mm'],
+      ] },
+      { name: 'Terrace & Balcony', tiles: [[18, 'Anti-Skid White 300x300 mm']] },
+    ],
+  },
+  {
+    name: 'Wooden Planks',
+    subs: [
+      { name: 'Wood Look', tiles: [
+        [19, 'Natural Teak 200x1200 mm'],
+        [20, 'Dark Walnut 200x1200 mm'],
+      ] },
+    ],
+  },
 ];
 
-const subCategoriesData = [
-  // Vitrified Floor Tiles (catIndex: 0)
-  { catIndex: 0, name: 'Glazed Vitrified (GVT/PGVT)', image: 'https://images.unsplash.com/photo-1600566753190-17f0baa2a6c3?auto=format&fit=crop&w=600&q=80', slug: 'gvt-pgvt-floor' },
-  { catIndex: 0, name: 'Double Charge Vitrified', image: 'https://images.unsplash.com/photo-1615873968403-89e068629265?auto=format&fit=crop&w=600&q=80', slug: 'double-charge-vitrified' },
+const allTiles = range.flatMap((c) => c.subs.flatMap((s) => s.tiles));
+const pad = (n: number) => String(n).padStart(2, '0');
+const slugify = (s: string) => s.toLowerCase().replace(/&/g, 'and').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+const reversed = <T>(items: T[]): T[] => [...items].reverse();
 
-  // Wall & Elevation Tiles (catIndex: 1)
-  { catIndex: 1, name: 'Bathroom & Kitchen Ceramic', image: 'https://images.unsplash.com/photo-1584622650111-993a426fbf0a?auto=format&fit=crop&w=600&q=80', slug: 'bathroom-kitchen-ceramic' },
-  { catIndex: 1, name: '3D Stone Elevation', image: 'https://images.unsplash.com/photo-1513694203232-719a280e022f?auto=format&fit=crop&w=600&q=80', slug: '3d-stone-elevation' },
+const findImage = (n: number) =>
+  ['png', 'jpg', 'jpeg', 'webp'].map((ext) => path.join(IMAGE_DIR, `${pad(n)}.${ext}`)).find((f) => fs.existsSync(f));
 
-  // Imported Marble Slabs (catIndex: 2)
-  { catIndex: 2, name: 'Italian Statuario Series', image: 'https://images.unsplash.com/photo-1600585154340-be6161a56a0c?auto=format&fit=crop&w=600&q=80', slug: 'italian-statuario' },
-  { catIndex: 2, name: 'Royal Onyx Slabs', image: 'https://images.unsplash.com/photo-1618219908412-a29a1bb7b86e?auto=format&fit=crop&w=600&q=80', slug: 'royal-onyx-slabs' },
+const selectDatabase = (): string => {
+  if (isProd) {
+    if (!process.env.PROD_DATABASE_URL) throw new Error('PROD_DATABASE_URL is not set in .env');
+    process.env.DATABASE_URL = process.env.PROD_DATABASE_URL;
+  }
+  if (!process.env.DATABASE_URL) throw new Error('DATABASE_URL is not set');
+  const { hostname } = new URL(process.env.DATABASE_URL);
+  if (!isProd && !LOCAL_HOSTS.includes(hostname)) {
+    throw new Error(`DATABASE_URL points at ${hostname}, not a local database. Use --prod if that is intended.`);
+  }
+  return hostname;
+};
 
-  // Wooden Planks & Decking (catIndex: 3)
-  { catIndex: 3, name: 'Oak & Teak Wood Planks', image: 'https://images.unsplash.com/photo-1505691938895-1758d7bef511?auto=format&fit=crop&w=600&q=80', slug: 'oak-teak-planks' },
-  { catIndex: 3, name: 'Herringbone Wooden Parquet', image: 'https://images.unsplash.com/photo-1516455590571-18256e5bb9ff?auto=format&fit=crop&w=600&q=80', slug: 'herringbone-parquet' },
-
-  // Granite & Natural Stone (catIndex: 4)
-  { catIndex: 4, name: 'Black Galaxy Granite', image: 'https://images.unsplash.com/photo-1590381105924-c72589b9ef3f?auto=format&fit=crop&w=600&q=80', slug: 'black-galaxy-granite' },
-  { catIndex: 4, name: 'Kashmir White Granite', image: 'https://images.unsplash.com/photo-1588854337221-4cf9fa96059c?auto=format&fit=crop&w=600&q=80', slug: 'kashmir-white-granite' },
-
-  // Outdoor & Parking Heavy Duty (catIndex: 5)
-  { catIndex: 5, name: 'Anti-Skid Parking Pavers', image: 'https://images.unsplash.com/photo-1574362848149-11496d93a7c7?auto=format&fit=crop&w=600&q=80', slug: 'anti-skid-parking' },
-  { catIndex: 5, name: 'Cobblestone Terrace Pavers', image: 'https://images.unsplash.com/photo-1513694203232-719a280e022f?auto=format&fit=crop&w=600&q=80', slug: 'cobblestone-terrace' },
-
-  // Sanitaryware & Bathware (catIndex: 6)
-  { catIndex: 6, name: 'Designer Wash Basins', image: 'https://images.unsplash.com/photo-1584622650111-993a426fbf0a?auto=format&fit=crop&w=600&q=80', slug: 'designer-wash-basins' },
-  { catIndex: 6, name: 'Wall Hung Water Closets', image: 'https://images.unsplash.com/photo-1585412727339-54e4ba3bbf92?auto=format&fit=crop&w=600&q=80', slug: 'wall-hung-water-closets' },
-  { catIndex: 6, name: 'Thermostatic Rain Showers & Faucets', image: 'https://images.unsplash.com/photo-1620626011761-996317b8d101?auto=format&fit=crop&w=600&q=80', slug: 'thermostatic-rain-showers' },
-
-  // Kitchen Fittings & Sinks (catIndex: 7)
-  { catIndex: 7, name: 'SS 304 & Quartz Kitchen Sinks', image: 'https://images.unsplash.com/photo-1556911220-e15b29be8c8f?auto=format&fit=crop&w=600&q=80', slug: 'ss304-quartz-kitchen-sinks' },
-  { catIndex: 7, name: 'Pull-Out Kitchen Faucets & Mixers', image: 'https://images.unsplash.com/photo-1600585152220-90363fe7e115?auto=format&fit=crop&w=600&q=80', slug: 'pull-out-kitchen-faucets' },
-
-  // Plumbing & PVC Pipes (catIndex: 8)
-  { catIndex: 8, name: 'Heavy Duty CPVC & UPVC Pipes', image: 'https://images.unsplash.com/photo-1581092160607-ee22621dd758?auto=format&fit=crop&w=600&q=80', slug: 'cpvc-upvc-pipes' },
-  { catIndex: 8, name: 'Brass Valves & Water Storage Tanks', image: 'https://images.unsplash.com/photo-1504307651254-35680f356dfd?auto=format&fit=crop&w=600&q=80', slug: 'valves-water-tanks' }
-];
-
-const sampleTiles = [
-  // Sub 0: GVT/PGVT
-  { subIndex: 0, name: 'Carrara White PGVT Slab 800x1600 mm', image: 'https://images.unsplash.com/photo-1600566753190-17f0baa2a6c3?auto=format&fit=crop&w=600&q=80' },
-  { subIndex: 0, name: 'Honey Onyx Translucent PGVT Slab', image: 'https://images.unsplash.com/photo-1618219908412-a29a1bb7b86e?auto=format&fit=crop&w=600&q=80' },
-
-  // Sub 1: Double Charge
-  { subIndex: 1, name: 'Tropico Beige Double Charge 600x600 mm', image: 'https://images.unsplash.com/photo-1615873968403-89e068629265?auto=format&fit=crop&w=600&q=80' },
-
-  // Sub 2: Bathroom Ceramic
-  { subIndex: 2, name: 'Spanish Subway Glossy White Wall Tile 300x600 mm', image: 'https://images.unsplash.com/photo-1584622650111-993a426fbf0a?auto=format&fit=crop&w=600&q=80' },
-
-  // Sub 3: 3D Stone Elevation
-  { subIndex: 3, name: 'Slate Charcoal 3D Cladding Tile', image: 'https://images.unsplash.com/photo-1513694203232-719a280e022f?auto=format&fit=crop&w=600&q=80' },
-
-  // Sub 4: Italian Statuario
-  { subIndex: 4, name: 'Statuario Extra Bookmatch Slab 1200x2400 mm', image: 'https://images.unsplash.com/photo-1600585154340-be6161a56a0c?auto=format&fit=crop&w=600&q=80' },
-
-  // Sub 5: Royal Onyx
-  { subIndex: 5, name: 'Emerald Jade Onyx Polished Slab', image: 'https://images.unsplash.com/photo-1618219908412-a29a1bb7b86e?auto=format&fit=crop&w=600&q=80' },
-
-  // Sub 6: Wooden Planks
-  { subIndex: 6, name: 'Teakwood Oak Plank Tile 200x1200 mm', image: 'https://images.unsplash.com/photo-1505691938895-1758d7bef511?auto=format&fit=crop&w=600&q=80' },
-
-  // Sub 7: Herringbone Parquet
-  { subIndex: 7, name: 'Smoked Walnut Parquet Tile', image: 'https://images.unsplash.com/photo-1516455590571-18256e5bb9ff?auto=format&fit=crop&w=600&q=80' },
-
-  // Sub 8: Black Galaxy Granite
-  { subIndex: 8, name: 'Premium Gold Fleck Black Galaxy Slab', image: 'https://images.unsplash.com/photo-1590381105924-c72589b9ef3f?auto=format&fit=crop&w=600&q=80' },
-
-  // Sub 9: Kashmir White Granite
-  { subIndex: 9, name: 'Kashmir White Countertop Granite', image: 'https://images.unsplash.com/photo-1588854337221-4cf9fa96059c?auto=format&fit=crop&w=600&q=80' },
-
-  // Sub 10: Anti-Skid Pavers
-  { subIndex: 10, name: 'Heavy Duty Checkered Paver', image: 'https://images.unsplash.com/photo-1574362848149-11496d93a7c7?auto=format&fit=crop&w=600&q=80' },
-
-  // Sub 11: Cobblestone Terrace Pavers
-  { subIndex: 11, name: 'European Cobble Terrace Tile', image: 'https://images.unsplash.com/photo-1513694203232-719a280e022f?auto=format&fit=crop&w=600&q=80' },
-
-  // Sub 12: Designer Wash Basins
-  { subIndex: 12, name: 'Royal Gold Rim Table Top Wash Basin', image: 'https://images.unsplash.com/photo-1584622650111-993a426fbf0a?auto=format&fit=crop&w=600&q=80' },
-  { subIndex: 12, name: 'Matte Black Oval Ceramic Vessel Sink', image: 'https://images.unsplash.com/photo-1584622650111-993a426fbf0a?auto=format&fit=crop&w=600&q=80' },
-
-  // Sub 13: Wall Hung Water Closets
-  { subIndex: 13, name: 'Rimless Wall-Hung Closet with Soft-Close Seat', image: 'https://images.unsplash.com/photo-1585412727339-54e4ba3bbf92?auto=format&fit=crop&w=600&q=80' },
-
-  // Sub 14: Thermostatic Rain Showers & Faucets
-  { subIndex: 14, name: 'Brushed Gold Thermostatic Concealed Diverter Shower Set', image: 'https://images.unsplash.com/photo-1620626011761-996317b8d101?auto=format&fit=crop&w=600&q=80' },
-
-  // Sub 15: SS 304 & Quartz Kitchen Sinks
-  { subIndex: 15, name: 'Handmade Black Quartz Double Bowl Kitchen Sink', image: 'https://images.unsplash.com/photo-1556911220-e15b29be8c8f?auto=format&fit=crop&w=600&q=80' },
-
-  // Sub 16: Pull-Out Kitchen Faucets & Mixers
-  { subIndex: 16, name: '360° Flexible Pull-Out Commercial Kitchen Mixer Faucet', image: 'https://images.unsplash.com/photo-1600585152220-90363fe7e115?auto=format&fit=crop&w=600&q=80' },
-
-  // Sub 17: Heavy Duty CPVC & UPVC Pipes
-  { subIndex: 17, name: 'High-Pressure Schedule 80 CPVC Plumbing Pipe (1 inch)', image: 'https://images.unsplash.com/photo-1581092160607-ee22621dd758?auto=format&fit=crop&w=600&q=80' },
-
-  // Sub 18: Brass Valves & Water Storage Tanks
-  { subIndex: 18, name: 'Triple Layer UV Protected Overhead Water Storage Tank (1000L)', image: 'https://images.unsplash.com/photo-1504307651254-35680f356dfd?auto=format&fit=crop&w=600&q=80' }
-];
-
-// Dynamically scan public/catalogues directory to preserve all uploaded PDF catalogues
-const publicCataloguesDir = path.join(__dirname, '../../SL-Tiles-Showroom/public/catalogues');
-let cataloguesData: { title: string; fileUrl: string }[] = [];
-
-if (fs.existsSync(publicCataloguesDir)) {
-  const pdfFiles = fs.readdirSync(publicCataloguesDir).filter(f => f.toLowerCase().endsWith('.pdf'));
-  cataloguesData = pdfFiles.map(file => {
-    let cleanTitle = file.replace(/^\d+[-_]/, '').replace(/\.[^/.]+$/, '').replace(/[-_]+/g, ' ').trim();
-    if (!cleanTitle) cleanTitle = file;
-    return {
-      title: cleanTitle,
-      fileUrl: `/catalogues/${file}`
-    };
-  });
-}
-
-if (cataloguesData.length === 0) {
-  cataloguesData = [
-    { title: '12X24 Elevation Collection', fileUrl: '/catalogues/1788393420423-12X24_ELEVATION_COLLECTION.pdf' },
-    { title: 'Architectural & Commercial Series', fileUrl: '/catalogues/arch-2025.pdf' },
-    { title: 'Luxury Villa Edition', fileUrl: '/catalogues/luxury-villa.pdf' },
-    { title: 'Outdoor Pavers & Facade Guide', fileUrl: '/catalogues/pavers-guide-2025.pdf' }
-  ];
-}
-
-const enquiriesData = [
-  { customer: 'Riya Sharma', phone: '+91 98765 43210', description: 'Interested in Carrara White PGVT for 1400 sq.ft living room floor.', status: 'New' },
-  { customer: 'Amit Patel', phone: '+91 87654 32109', description: 'Needs quote for Honey Onyx Translucent Slab 800x1600 mm for lobby wall.', status: 'Contacted' },
-  { customer: 'Sneha Gupta', phone: '+91 76543 21098', description: 'Inquired about Teakwood Oak Plank for bedroom balcony floor.', status: 'Resolved' },
-  { customer: 'Vikram Sundaram', phone: '+91 94431 88220', description: 'Requirement for 3000 sq.ft Heavy Duty Checkered Pavers for commercial parking area.', status: 'New' }
-];
-
-const adminUserData = {
-  email: 'admin@admin.com',
-  password: '$2b$10$0qMhbOkwQZBWrEHW363C/eEOXJSiOU4iTdjwa3s3wGnUGSZAi2O'
+const uploadImages = async (): Promise<Map<number, string>> => {
+  const missing = allTiles.filter(([n]) => !findImage(n)).map(([n]) => pad(n));
+  if (missing.length && (isProd || !allowMissing)) {
+    throw new Error(`Missing images in ${IMAGE_DIR}: ${missing.join(', ')}`);
+  }
+  const { default: cloudinary } = await import('./utils/cloudinary');
+  const upload = async ([n, name]: Tile): Promise<[number, string]> => {
+    const file = findImage(n);
+    if (!file) return [n, PLACEHOLDER];
+    const result = await cloudinary.uploader.upload(file, {
+      folder: 'tiles-showroom/products',
+      public_id: `${pad(n)}-${slugify(name)}`,
+      overwrite: true,
+      invalidate: true,
+      format: 'webp',
+      transformation: [{ width: 1200, height: 1800, crop: 'limit', quality: 'auto:good' }],
+      timeout: 180_000,
+    });
+    return [n, result.secure_url];
+  };
+  const entries: [number, string][] = [];
+  for (let i = 0; i < allTiles.length; i += UPLOADS_AT_ONCE) {
+    entries.push(...(await Promise.all(allTiles.slice(i, i + UPLOADS_AT_ONCE).map(upload))));
+    console.log(`Images ready: ${entries.length}/${allTiles.length}`);
+  }
+  console.log(`Images: ${allTiles.length - missing.length} uploaded, ${missing.length} placeholders`);
+  return new Map(entries);
 };
 
 async function main() {
-  console.log('Clearing existing data and re-seeding database with rich Category -> SubCategory -> Tiles dataset...');
+  const host = selectDatabase();
+  console.log(`Target: ${isProd ? 'PRODUCTION' : 'local'} (${host})`);
+  // Imported only now, because the client reads DATABASE_URL when it is loaded.
+  const { default: prisma } = await import('./lib/prisma');
 
-  // Delete existing records to ensure fresh clean dataset
-  await prisma.tile.deleteMany({});
-  await prisma.subCategory.deleteMany({});
-  await prisma.category.deleteMany({});
-  await prisma.catalogue.deleteMany({});
-  await prisma.enquiry.deleteMany({});
-  await prisma.activity.deleteMany({});
+  try {
+    const [categories, subCategories, tiles] = await Promise.all([
+      prisma.category.findMany({ select: { name: true } }),
+      prisma.subCategory.count(),
+      prisma.tile.count(),
+    ]);
+    console.log(`Will delete ${categories.length} categories, ${subCategories} subcategories, ${tiles} tiles`);
+    if (categories.length) console.log(`  ${categories.map((c) => c.name).join(', ')}`);
+    if (isProd && !confirmed) {
+      console.log('Dry run, nothing changed. Add --yes to apply.');
+      return;
+    }
 
-  // Seed Categories
-  const categories = [];
-  for (const cat of categoriesData) {
-    const created = await prisma.category.create({ data: cat });
-    categories.push(created);
-  }
-  console.log(`✓ Seeded ${categories.length} Categories`);
+    // Images go first, so a failed upload leaves the database as it was.
+    const images = await uploadImages();
+    const cover = (tile: Tile) => images.get(tile[0])!;
 
-  // Seed SubCategories
-  const subCategories = [];
-  for (const sub of subCategoriesData) {
-    const parentCat = categories[sub.catIndex] || categories[0];
-    const created = await prisma.subCategory.create({
-      data: {
-        name: sub.name,
-        image: sub.image,
-        slug: sub.slug,
-        categoryId: parentCat.id
+    await prisma.$transaction(
+      async (tx) => {
+        await tx.category.deleteMany(); // cascades to subcategories and tiles
+        // The site lists newest first, so insert in reverse to display in the order above.
+        for (const cat of reversed(range)) {
+          const category = await tx.category.create({
+            data: { name: cat.name, slug: slugify(cat.name), division: 'tiles', image: cover(cat.subs[0].tiles[0]) },
+          });
+          for (const sub of reversed(cat.subs)) {
+            const subCategory = await tx.subCategory.create({
+              data: { name: sub.name, slug: slugify(sub.name), image: cover(sub.tiles[0]), categoryId: category.id },
+            });
+            for (const tile of reversed(sub.tiles)) {
+              await tx.tile.create({ data: { name: tile[1], image: cover(tile), subCategoryId: subCategory.id } });
+            }
+          }
+        }
+        await tx.activity.create({
+          data: { type: 'tile_added', title: 'Starter range loaded', desc: `${allTiles.length} tiles were added.` },
+        });
+      },
+      { timeout: 60_000, maxWait: 15_000 },
+    );
+    console.log(`Seeded ${range.length} categories, ${range.flatMap((c) => c.subs).length} subcategories, ${allTiles.length} tiles`);
+
+    // First-time setup of an empty database
+    if ((await prisma.setting.count()) === 0) {
+      await prisma.setting.create({
+        data: {
+          showroomName: 'SRI LAKSHMI TILES AND GRANITES',
+          logoUrl: '/SL_LOGO_TRANS.png',
+          whatsappNumber: '+91 98765 43210',
+          emailAddress: 'srilakshimitilesandgranite@gmail.com',
+          address:
+            'SRI LAKSHMI TILES AND GRANITES, Madurai - Rameswaram Hwy, near mugavai car Care Mandapam, Muniyasamy nagar, Pattinamkathan, Ramanathapuram, Pattinamkathan, Tamil Nadu 623536',
+        },
+      });
+      console.log('Created default settings');
+    }
+    if ((await prisma.catalogue.count()) === 0 && fs.existsSync(CATALOGUE_DIR)) {
+      const files = fs.readdirSync(CATALOGUE_DIR).filter((f) => f.toLowerCase().endsWith('.pdf'));
+      await prisma.catalogue.createMany({
+        data: files.map((file) => ({
+          title: file.replace(/^\d+[-_]/, '').replace(/\.pdf$/i, '').replace(/[-_]+/g, ' ').trim() || file,
+          fileUrl: `/catalogues/${file}`,
+        })),
+      });
+      console.log(`Created ${files.length} catalogues`);
+    }
+    if ((await prisma.adminUser.count()) === 0) {
+      const { SEED_ADMIN_EMAIL: email, SEED_ADMIN_PASSWORD: password } = process.env;
+      if (email && password) {
+        await prisma.adminUser.create({ data: { email, password: await bcrypt.hash(password, 10) } });
+        console.log('Created admin user');
+      } else {
+        console.warn('No admin user exists. Set SEED_ADMIN_EMAIL and SEED_ADMIN_PASSWORD, then run the seed again.');
       }
-    });
-    subCategories.push(created);
+    }
+  } finally {
+    await prisma.$disconnect();
   }
-  console.log(`✓ Seeded ${subCategories.length} SubCategories`);
-
-  // Seed Tiles
-  let tileCount = 0;
-  for (const t of sampleTiles) {
-    const parentSub = subCategories[t.subIndex] || subCategories[0];
-    await prisma.tile.create({
-      data: {
-        name: t.name,
-        image: t.image,
-        subCategoryId: parentSub.id
-      }
-    });
-    tileCount++;
-  }
-  console.log(`✓ Seeded ${tileCount} Tile Products`);
-
-  // Seed Catalogues
-  for (const c of cataloguesData) {
-    await prisma.catalogue.create({ data: c });
-  }
-  console.log(`✓ Seeded ${cataloguesData.length} Catalogues`);
-
-  // Seed Enquiries
-  for (const e of enquiriesData) {
-    await prisma.enquiry.create({ data: e });
-  }
-  console.log(`✓ Seeded ${enquiriesData.length} Enquiries`);
-
-  // Seed / Update Settings
-  const settingCount = await prisma.setting.count();
-  if (settingCount === 0) {
-    await prisma.setting.create({
-      data: {
-        showroomName: 'SRI LAKSHMI TILES AND GRANITES',
-        logoUrl: '/SL_LOGO.png',
-        whatsappNumber: '+91 98765 43210',
-        emailAddress: 'srilakshimitilesandgranite@gmail.com',
-        address: 'SRI LAKSHMI TILES AND GRANITES, Madurai - Rameswaram Hwy, near mugavai car Care Mandapam, Muniyasamy nagar, Pattinamkathan, Ramanathapuram, Pattinamkathan, Tamil Nadu 623536'
-      }
-    });
-    console.log('✓ Seeded Settings');
-  }
-
-  // Seed / Update Admin User
-  const hashedPassword = await bcrypt.hash('admin123', 10);
-  const existingAdmin = await prisma.adminUser.findUnique({ where: { email: 'admin@admin.com' } });
-  if (!existingAdmin) {
-    await prisma.adminUser.create({
-      data: {
-        email: 'admin@admin.com',
-        password: hashedPassword
-      }
-    });
-    console.log('✓ Seeded Admin User');
-  } else {
-    await prisma.adminUser.update({
-      where: { email: 'admin@admin.com' },
-      data: { password: hashedPassword }
-    });
-    console.log('✓ Updated Admin User Password');
-  }
-
-  // Add initial Activity Log entries
-  await prisma.activity.createMany({
-    data: [
-      { type: 'category', title: 'Categories Seeded', desc: '6 Product Categories initialized.' },
-      { type: 'subcategory', title: 'SubCategories Seeded', desc: '12 SubCategories created.' },
-      { type: 'tile_added', title: 'Tiles Catalog Updated', desc: '20+ Tile products loaded into catalog.' }
-    ]
-  });
-  console.log('✓ Seeded Activity Log');
-
-  console.log('🎉 Seeding completed successfully!');
 }
 
 main()
+  .then(() => process.exit(0))
   .catch((e) => {
-    console.error('Error seeding database:', e);
+    console.error('Seed failed:', e?.message || e);
     process.exit(1);
-  })
-  .finally(async () => {
-    await prisma.$disconnect();
   });

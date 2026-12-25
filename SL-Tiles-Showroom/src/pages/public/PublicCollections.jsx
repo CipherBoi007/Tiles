@@ -525,7 +525,7 @@ const PublicCollections = () => {
                 <>
                   <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6 sm:gap-8">
                     {tiles.map((tile) => (
-                      <ProductCard key={tile.id} tile={tile} />
+                      <ProductCard key={tile.id} product={tile} />
                     ))}
                   </div>
 

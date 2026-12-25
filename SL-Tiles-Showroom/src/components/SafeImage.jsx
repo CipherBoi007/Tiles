@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Image as ImageIcon } from 'lucide-react';
 
-const FALLBACK_IMAGE = "https://images.unsplash.com/photo-1600566753190-17f0baa2a6c3?auto=format&fit=crop&w=600&q=80";
+const FALLBACK_IMAGE = "/tiles_BG.jpg";
 
 const SafeImage = ({ src, alt, className, loading = "lazy", ...props }) => {
   const [hasError, setHasError] = useState(false);

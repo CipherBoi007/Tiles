@@ -66,6 +66,7 @@ const Hero = () => {
           muted
           playsInline
           preload="auto"
+          poster="/Hero_poster.webp"
           disablePictureInPicture
           disableRemotePlayback
           onEnded={handleVideoEnded}
