@@ -10,15 +10,14 @@ import Footer from '../../components/Footer';
 import WhatsAppFloat from '../../components/WhatsAppFloat';
 import OffersBanner from '../../components/OffersBanner';
 import SEO from '../../components/SEO';
-import FaqSection from '../../components/FaqSection';
-import { PAGES, faqSchema } from '../../config/seo';
+import { PAGES } from '../../config/seo';
 import CatalogueDownload from '../../components/CatalogueDownload';
 import ContactSection from '../../components/ContactSection';
 
 const Home = () => {
   return (
     <div className="min-h-screen font-luxury bg-brand-lightBg flex flex-col w-full overflow-x-hidden relative">
-      <SEO {...PAGES.home} schema={faqSchema()} />
+      <SEO {...PAGES.home} />
       <Header />
       <Hero />
       <PartnerBrands />
@@ -28,7 +27,6 @@ const Home = () => {
       <WhyChooseUs />
       <CatalogueDownload />
       <Testimonials />
-      <FaqSection />
       <ContactSection />
       <Footer />
       <WhatsAppFloat />

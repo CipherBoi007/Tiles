@@ -2,42 +2,17 @@ import React, { useState, useEffect, useRef } from 'react';
 import { FadeUp } from './animations/MotionWrappers';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 
-// Flat top-down floor tile textures that match the room template's perspective
+// Flat top-down floor textures behind the room template. Keep these files in public/textures:
+// images linked from other websites get blocked or deleted without notice.
 const floorTiles = [
-  {
-    name: "Classic Carrara Marble",
-    image: "https://tse3.mm.bing.net/th/id/OIP.zCp49YIcbn5fK0ieQrkyogHaHa?r=0&rs=1&pid=ImgDetMain&o=7&rm=3"
-  },
-  {
-    name: "Crema Marfil Vitrified",
-    image: "https://5.imimg.com/data5/ANDROID/Default/2022/12/RL/RT/EG/72126110/product-jpeg-500x500.jpg"
-  },
-  {
-    name: "Industrial Grey Concrete",
-    image: "https://i.pinimg.com/736x/be/a8/d9/bea8d98ecc725ab9e0bbe2d692c0a585.jpg"
-  },
-  {
-    name: "Art Deco Geometric Tile",
-    image: "https://image.architonic.com/img_pro2-4/138/3446/art-deco-v01718-09-h.jpg"
-  },
-  {
-    name: "Natural Timber Plank",
-    image: "https://www.kt-exclusive.com/cache/datsogallery_catid-1583_400x320_1x1/1FDE907FF8DD-1583.jpg"
-  },
-  {
-    name: "White Statuario Marble",
-    image: "https://static.vecteezy.com/system/resources/previews/026/949/178/non_2x/white-marble-background-ai-generative-photo.jpeg",
-    noRepeat: true
-  },
-  {
-    name: "Polished Calacatta Gold",
-    image: "https://tse1.mm.bing.net/th/id/OIP.VZKys9tUp68VIBjHxIZmugHaHa?r=0&w=1000&h=1000&rs=1&pid=ImgDetMain&o=7&rm=3"
-  },
-  {
-    name: "Alpine Valley Granite",
-    image: "https://atlanticstoneworks.com/wp-content/uploads/2025/03/Alpine-Valley-Primary-Web-Image-1280x1280-1-1024x1024.jpeg.webp",
-    noRepeat: true
-  }
+  { name: "Classic Carrara Marble", image: "/textures/carrara-marble.webp" },
+  { name: "Crema Marfil Vitrified", image: "/textures/crema-marfil.webp" },
+  { name: "Industrial Grey Concrete", image: "/textures/grey-concrete.webp" },
+  { name: "Art Deco Geometric Tile", image: "/textures/art-deco-fan.webp", repeat: true },
+  { name: "Natural Timber Plank", image: "/textures/timber-plank.webp" },
+  { name: "White Statuario Marble", image: "/textures/statuario-white.webp" },
+  { name: "Polished Calacatta Gold", image: "/textures/calacatta-gold.webp" },
+  { name: "Alpine Valley Granite", image: "/textures/alpine-granite.webp" }
 ];
 
 const InspirationGallery = () => {
@@ -64,7 +39,6 @@ const InspirationGallery = () => {
   const goNext = () => goTo((activeIndex + 1) % floorTiles.length);
 
   const activeTile = floorTiles[activeIndex];
-  const isNoRepeat = activeTile.noRepeat || activeTile.image?.includes('03/75/04/75/1000_F_375047531');
 
   return (
     <section id="inspiration" className="py-12 sm:py-16 bg-brand-lightBg">
@@ -91,9 +65,9 @@ const InspirationGallery = () => {
                   key={activeIndex}
                   className="w-full h-full animate-fadeIn"
                   style={{
-                    backgroundImage: activeTile.image ? `url("${activeTile.image}")` : 'none',
-                    backgroundRepeat: isNoRepeat ? 'no-repeat' : 'repeat',
-                    backgroundSize: isNoRepeat ? 'cover' : '220px 220px',
+                    backgroundImage: `url("${activeTile.image}")`,
+                    backgroundRepeat: activeTile.repeat ? 'repeat' : 'no-repeat',
+                    backgroundSize: activeTile.repeat ? '220px 220px' : 'cover',
                     backgroundPosition: 'center center'
                   }}
                 />

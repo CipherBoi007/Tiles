@@ -149,11 +149,9 @@ await writePage(
     </section>
     <main style="max-width:1100px;margin:0 auto;padding:24px">
       <h2>Shop by category</h2><ul>${categoryList}</ul><p>${link('/collections', 'All tile collections')} · ${link('/catalogues', 'PDF catalogues')}</p>
-      <h2>Tiles and granite showroom in ${esc(STORE.city)}</h2>${faqs}
       <h2>Visit our showroom</h2>${contact(settings)}
     </main>
   </div>`,
-  [faqSchema()],
 );
 
 const categoryItems = categories.map((c) => ({ name: c.name, image: c.image, path: categoryMeta(c).path }));
@@ -193,8 +191,8 @@ await writePage(
 );
 await writePage(
   PAGES.contact,
-  shell(`<h1>${esc(PAGES.contact.title)}</h1><p>${esc(PAGES.contact.description)}</p>${contact(settings)}`),
-  [breadcrumbSchema([{ name: 'Contact', path: '/contact' }])],
+  shell(`<h1>${esc(PAGES.contact.title)}</h1><p>${esc(PAGES.contact.description)}</p>${contact(settings)}<h2>Common Questions</h2>${faqs}`),
+  [breadcrumbSchema([{ name: 'Contact', path: '/contact' }]), faqSchema()],
 );
 
 const today = new Date().toISOString().slice(0, 10);
