@@ -199,7 +199,7 @@ async function main() {
         data: {
           showroomName: 'SRI LAKSHMI TILES AND GRANITES',
           logoUrl: '/SL_LOGO_TRANS.png',
-          whatsappNumber: '+91 98765 43210',
+          whatsappNumber: '+91 86086 66441',
           emailAddress: 'srilakshimitilesandgranite@gmail.com',
           address:
             'SRI LAKSHMI TILES AND GRANITES, Madurai - Rameswaram Hwy, near mugavai car Care Mandapam, Muniyasamy nagar, Pattinamkathan, Ramanathapuram, Pattinamkathan, Tamil Nadu 623536',

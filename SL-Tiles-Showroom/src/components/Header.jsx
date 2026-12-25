@@ -33,7 +33,7 @@ const Header = () => {
   }, []);
 
   const [imgError, setImgError] = useState(false);
-  const whatsappNumber = settings?.whatsappNumber || '+91 98765 43210';
+  const whatsappNumber = settings?.whatsappNumber || '+91 86086 66441';
   const logoUrl = !imgError ? (settings?.logoUrl && settings.logoUrl !== '/logo.png' && settings.logoUrl !== '/SL_LOGO.png' ? settings.logoUrl : '/SL_LOGO_TRANS.png') : '/SL_LOGO_TRANS.png';
 
   const handleWhatsApp = (e) => {

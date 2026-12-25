@@ -9,7 +9,7 @@ const ContactSection = ({ headingLevel: Heading = 'h2' }) => {
   const { captureLead } = useLeadCapture();
   const { settings } = useData();
 
-  const whatsappNumber = settings?.whatsappNumber || '+91 98765 43210';
+  const whatsappNumber = settings?.whatsappNumber || '+91 86086 66441';
   const emailAddress = settings?.emailAddress || '  ';
   const address = settings?.address || 'SRI LAKSHMI TILES AND GRANITES, Madurai - Rameswaram Hwy, near mugavai car Care Mandapam, Muniyasamy nagar, Pattinamkathan, Ramanathapuram, Pattinamkathan, Tamil Nadu 623536';
 

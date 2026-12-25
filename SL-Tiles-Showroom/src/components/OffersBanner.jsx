@@ -16,7 +16,7 @@ const OffersBanner = () => {
     e.preventDefault();
     captureLead('Bulk Quote Enquiry', () => {
       openWhatsApp({ 
-        phone: settings?.whatsappNumber || '+919876543210',
+        phone: settings?.whatsappNumber || '+918608666441',
         message: 'Hello! I am interested in bulk tile ordering for a construction project. Please share your bulk price quote.'
       });
     });

@@ -9,7 +9,7 @@ export const getSettings = async (req: Request, res: Response) => {
         data: {
           showroomName: 'Sri Lakshmi Tiles and Granite',
           logoUrl: '',
-          whatsappNumber: '+91 98765 43210',
+          whatsappNumber: '+91 86086 66441',
           emailAddress: 'contact@showroom.com',
           address: '123 Luxury Avenue, Design District, Mumbai, India',
         }
